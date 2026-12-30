@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#201b35">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<title>Зимняя прогулка</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#ffefc7;background:linear-gradient(#121029,#332953 68%,#af675f);height:100vh;height:100dvh;display:grid;place-items:center;overflow:hidden;font:16px/1.45 system-ui,sans-serif}
+main{width:min(88vw,360px);padding:24px;text-align:center}
+svg{width:125px;max-width:45%;margin:0 auto 15px;display:block}
+h1{font-size:23px;margin:2px 0 10px}
+p{margin:0}
+progress{width:83%;height:12px;accent-color:#ffc457}
+button{color:#2e1a39;background:#ffca52;border:3px solid #231b33;box-shadow:0 4px #b75846;padding:12px 24px;font:inherit;font-weight:bold;margin:24px 0 0}
+</style>
+</head>
+<body><main>
+<svg aria-hidden="true" viewBox="0 0 60 41" shape-rendering="crispEdges">
+<path fill="#fff5c3" d="M25 0h2v3h3v2h-3v3h-2V5h-3V3h3zM6 17h2v2H6zM53 4h2v2h-2zM46 15h2v2h-2zM9 1h2v2H9z"/>
+<path fill="#d2cdff" d="M4 35h9v-2h31v2h12v3H4z"/>
+<path fill="#252041" d="M15 22h28v14H15zM12 19h4v-3h4v-2h4v-2h11v2h4v2h4v3h3v3H12z"/>
+<path fill="#ad5260" d="M17 22h24v13H17zM36 9h4v8h-4z"/>
+<path fill="#ffedb2" d="M20 24h4v5h-4zm7 0h4v5h-4z"/>
+<path fill="#654062" d="M34 24h5v11h-5z"/>
+<path fill="#fff7df" d="M12 19h4v-3h4v-2h4v-2h11v2h4v2h4v3h3v2h-7v-2h-4v-2H24v2h-4v2h-8zM8 34h17v2H8zm27-1h12v2H35z"/>
+</svg>
+<h1 id="label">Зимняя прогулка</h1>
+<p id="info">Открой полную ссылку из сообщения.</p>
+<progress id="bar" hidden max="100"></progress><br>
+<button hidden id="again" onclick="location.reload()">Попробовать ещё раз</button>
+</main><script>
+'use strict';
+(async()=>{
+ const $=id=>document.getElementById(id)
+ window.addEventListener('hashchange',()=>location.reload())
+ const secret=location.hash.slice(1)
+ if(!/^[a-f0-9]{64}$/.test(secret))return
+ if(!window.crypto?.subtle){$('info').textContent='Открой ссылку целиком в Safari или Chrome.';return}
+ $('label').textContent='Собираем прогулку…'
+ const bar=$('bar')
+ bar.hidden=false
+ $('info').textContent='Загружаем дворы'
+ try{
+  const req=await fetch('./winter.bin',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
+  if(!req.ok)throw Error()
+  const size=Number(req.headers.get('Content-Length'))
+  let payload
+  if(size&&size<30000000&&req.body?.getReader){
+   const reader=req.body.getReader()
+   payload=new Uint8Array(size)
+   let p=0
+   for(;;){
+    const piece=await reader.read()
+    if(piece.done)break
+    payload.set(piece.value,p);p+=piece.value.length
+    bar.value=Math.floor(95*p/size)
+   }
+   if(p!==size)throw Error()
+  }else payload=new Uint8Array(await req.arrayBuffer())
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(secret.match(/../g),i=>parseInt(i,16)),'AES-GCM',false,['decrypt'])
+  const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.subarray(0,12)},key,payload.subarray(12))
+  bar.value=100
+  const page=new TextDecoder().decode(data)
+  document.open()
+  document.write(page)
+  document.close()
+ }catch{
+  bar.hidden=true;$('label').textContent='Не удалось открыть прогулку'
+  $('info').textContent='Проверь интернет и открой ссылку целиком, вместе с частью после #.'
+  $('again').hidden=false
+ }
+})()
+</script></body></html>
